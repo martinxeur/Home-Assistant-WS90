@@ -1,0 +1,531 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Stations trouvées",
+        "description": "Choisis ta station météo.",
+        "data": {
+          "address": "Station"
+        }
+      },
+      "host": {
+        "title": "Station par le réseau",
+        "description": "Indique l'adresse IP d'un appareil Shelly (Plus, Pro, Gen3, Gen4 ou BLU Gateway) auquel la WS90 est ajoutée, ou celle du serveur « Météo WS90 ».",
+        "data": {
+          "host": "Adresse IP",
+          "password": "Mot de passe (si l'appareil est protégé)"
+        },
+        "data_description": {
+          "host": "Exemple : 192.168.1.42"
+        }
+      },
+      "confirm": {
+        "title": "Station WS90 trouvée",
+        "description": "Ajouter la station {mac}, reçue par {source} ?"
+      }
+    },
+    "error": {
+      "cannot_connect": "L'appareil ne répond pas à cette adresse.",
+      "invalid_auth": "Mot de passe manquant ou refusé.",
+      "no_station": "L'appareil répond, mais il ne voit pas de WS90. Ajoute-la d'abord dessus dans l'application Shelly."
+    },
+    "abort": {
+      "already_configured": "Cette station est déjà ajoutée.",
+      "already_in_progress": "Un ajout est déjà en cours pour cette station.",
+      "host_added": "Cette station existait déjà : elle utilise maintenant aussi cette adresse.",
+      "no_station": "Cet appareil ne voit pas de WS90.",
+      "not_supported": "Cet appareil n'est pas une WS90."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Réglages de la station",
+        "description": "L'adresse IP est facultative : elle ajoute une source réseau à la réception Bluetooth.",
+        "data": {
+          "host": "Adresse IP d'un appareil Shelly ou du serveur « Météo WS90 »",
+          "password": "Mot de passe (si l'appareil est protégé)",
+          "altitude": "Altitude de la station"
+        },
+        "data_description": {
+          "altitude": "Sert à calculer la pression au niveau de la mer."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "L'appareil ne répond pas à cette adresse.",
+      "invalid_auth": "Mot de passe manquant ou refusé.",
+      "no_station": "L'appareil répond, mais il ne voit pas de WS90. Ajoute-la d'abord dessus dans l'application Shelly."
+    }
+  },
+  "selector": {
+    "station": {
+      "options": {
+        "manuel": "Autre : saisir une adresse IP"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Température"
+      },
+      "feels_like": {
+        "name": "Température ressentie"
+      },
+      "apparent_temperature": {
+        "name": "Température apparente (Steadman)"
+      },
+      "wind_chill": {
+        "name": "Refroidissement éolien"
+      },
+      "humidex": {
+        "name": "Humidex"
+      },
+      "heat_index": {
+        "name": "Indice de chaleur"
+      },
+      "wet_bulb": {
+        "name": "Thermomètre mouillé"
+      },
+      "temperature_min_today": {
+        "name": "Température mini du jour"
+      },
+      "temperature_max_today": {
+        "name": "Température maxi du jour"
+      },
+      "temperature_range_today": {
+        "name": "Amplitude thermique du jour"
+      },
+      "feels_like_min_today": {
+        "name": "Ressenti mini du jour"
+      },
+      "feels_like_max_today": {
+        "name": "Ressenti maxi du jour"
+      },
+      "temperature_min_yesterday": {
+        "name": "Température mini d'hier"
+      },
+      "temperature_max_yesterday": {
+        "name": "Température maxi d'hier"
+      },
+      "temperature_change_1h": {
+        "name": "Évolution de température sur 1 h"
+      },
+      "temperature_change_24h": {
+        "name": "Évolution de température sur 24 h"
+      },
+      "humidity": {
+        "name": "Humidité"
+      },
+      "dew_point": {
+        "name": "Point de rosée"
+      },
+      "frost_point": {
+        "name": "Point de gelée"
+      },
+      "absolute_humidity": {
+        "name": "Humidité absolue"
+      },
+      "vapour_pressure": {
+        "name": "Pression de vapeur"
+      },
+      "vapour_pressure_deficit": {
+        "name": "Déficit de pression de vapeur"
+      },
+      "humidity_min_today": {
+        "name": "Humidité mini du jour"
+      },
+      "humidity_max_today": {
+        "name": "Humidité maxi du jour"
+      },
+      "wind_speed": {
+        "name": "Vent"
+      },
+      "wind_gust": {
+        "name": "Rafale"
+      },
+      "wind_direction": {
+        "name": "Direction du vent"
+      },
+      "gust_direction": {
+        "name": "Direction de la rafale"
+      },
+      "beaufort": {
+        "name": "Force du vent (Beaufort)"
+      },
+      "wind_speed_10m": {
+        "name": "Vent moyen sur 10 min"
+      },
+      "wind_gust_10m": {
+        "name": "Rafale maxi sur 10 min"
+      },
+      "wind_direction_10m": {
+        "name": "Direction moyenne sur 10 min"
+      },
+      "gust_factor": {
+        "name": "Facteur de rafale"
+      },
+      "wind_speed_max_today": {
+        "name": "Vent maxi du jour"
+      },
+      "wind_gust_max_today": {
+        "name": "Rafale maxi du jour"
+      },
+      "wind_gust_max_yesterday": {
+        "name": "Rafale maxi d'hier"
+      },
+      "rain_rate": {
+        "name": "Intensité de la pluie"
+      },
+      "rain_1h": {
+        "name": "Pluie sur 1 h"
+      },
+      "rain_24h": {
+        "name": "Pluie sur 24 h"
+      },
+      "rain_today": {
+        "name": "Pluie aujourd'hui"
+      },
+      "rain_yesterday": {
+        "name": "Pluie d'hier"
+      },
+      "rain_week": {
+        "name": "Pluie cette semaine"
+      },
+      "rain_month": {
+        "name": "Pluie ce mois-ci"
+      },
+      "rain_year": {
+        "name": "Pluie cette année"
+      },
+      "rain_event": {
+        "name": "Pluie du dernier épisode"
+      },
+      "rain_total": {
+        "name": "Cumul total de pluie"
+      },
+      "rain_rate_max_today": {
+        "name": "Intensité maxi du jour"
+      },
+      "last_rain": {
+        "name": "Dernière pluie"
+      },
+      "dry_days": {
+        "name": "Jours sans pluie"
+      },
+      "pressure": {
+        "name": "Pression à la station"
+      },
+      "pressure_sea": {
+        "name": "Pression au niveau de la mer"
+      },
+      "pressure_change_1h": {
+        "name": "Évolution de pression sur 1 h"
+      },
+      "pressure_change_3h": {
+        "name": "Évolution de pression sur 3 h"
+      },
+      "pressure_sea_min_today": {
+        "name": "Pression mini du jour"
+      },
+      "pressure_sea_max_today": {
+        "name": "Pression maxi du jour"
+      },
+      "air_density": {
+        "name": "Densité de l'air"
+      },
+      "illuminance": {
+        "name": "Luminosité"
+      },
+      "irradiance": {
+        "name": "Rayonnement solaire (estimé)"
+      },
+      "uv_index": {
+        "name": "Indice UV"
+      },
+      "uv_index_max_today": {
+        "name": "Indice UV maxi du jour"
+      },
+      "illuminance_max_today": {
+        "name": "Luminosité maxi du jour"
+      },
+      "sunshine_today": {
+        "name": "Ensoleillement du jour (estimé)"
+      },
+      "solar_energy_today": {
+        "name": "Énergie solaire du jour (estimée)"
+      },
+      "cloud_base": {
+        "name": "Base des nuages (estimée)"
+      },
+      "record_temperature_max": {
+        "name": "Record de chaleur"
+      },
+      "record_temperature_min": {
+        "name": "Record de froid"
+      },
+      "record_wind_gust_max": {
+        "name": "Record de rafale"
+      },
+      "record_rain_day_max": {
+        "name": "Record de pluie en un jour"
+      },
+      "battery": {
+        "name": "Batterie"
+      },
+      "voltage": {
+        "name": "Tension du supercondensateur"
+      },
+      "rssi": {
+        "name": "Signal Bluetooth"
+      },
+      "last_seen": {
+        "name": "Dernières données reçues"
+      },
+      "source": {
+        "name": "Source des données"
+      },
+      "packets": {
+        "name": "Paquets reçus"
+      },
+      "humidex_level": {
+        "name": "Confort (humidex)",
+        "state": {
+          "confortable": "Confortable",
+          "inconfort": "Un peu d'inconfort",
+          "fort_inconfort": "Beaucoup d'inconfort",
+          "danger": "Danger"
+        }
+      },
+      "dew_point_level": {
+        "name": "Sensation d'humidité",
+        "state": {
+          "sec": "Air sec",
+          "confortable": "Agréable",
+          "lourd": "Lourd",
+          "etouffant": "Étouffant"
+        }
+      },
+      "wind_cardinal": {
+        "name": "Provenance du vent",
+        "state": {
+          "n": "N",
+          "nne": "NNE",
+          "ne": "NE",
+          "ene": "ENE",
+          "e": "E",
+          "ese": "ESE",
+          "se": "SE",
+          "sse": "SSE",
+          "s": "S",
+          "sso": "SSO",
+          "so": "SO",
+          "oso": "OSO",
+          "o": "O",
+          "ono": "ONO",
+          "no": "NO",
+          "nno": "NNO"
+        }
+      },
+      "beaufort_description": {
+        "name": "Description du vent",
+        "state": {
+          "b0": "Calme",
+          "b1": "Très légère brise",
+          "b2": "Légère brise",
+          "b3": "Petite brise",
+          "b4": "Jolie brise",
+          "b5": "Bonne brise",
+          "b6": "Vent frais",
+          "b7": "Grand frais",
+          "b8": "Coup de vent",
+          "b9": "Fort coup de vent",
+          "b10": "Tempête",
+          "b11": "Violente tempête",
+          "b12": "Ouragan"
+        }
+      },
+      "rain_level": {
+        "name": "Type de pluie",
+        "state": {
+          "aucune": "Pas de pluie",
+          "faible": "Faible",
+          "moderee": "Modérée",
+          "forte": "Forte",
+          "violente": "Violente"
+        }
+      },
+      "pressure_trend": {
+        "name": "Tendance de la pression",
+        "state": {
+          "baisse_rapide": "Baisse rapide",
+          "baisse": "En baisse",
+          "stable": "Stable",
+          "hausse": "En hausse",
+          "hausse_rapide": "Hausse rapide"
+        }
+      },
+      "forecast": {
+        "name": "Prévision locale (Zambretti)",
+        "state": {
+          "beau_stable": "Beau temps stable",
+          "beau": "Beau temps",
+          "beau_degradation": "Beau, puis moins stable",
+          "amelioration": "Amélioration",
+          "averses_a_venir": "Averses à venir",
+          "averses": "Averses possibles",
+          "variable": "Variable",
+          "pluie_a_venir": "Pluie à venir",
+          "instable": "Instable, pluie par moments",
+          "tres_instable": "Très instable, pluie",
+          "tempete": "Tempétueux, forte pluie"
+        }
+      },
+      "sky": {
+        "name": "État du ciel (estimé)",
+        "state": {
+          "nuit": "Nuit",
+          "crepuscule": "Aube ou crépuscule",
+          "tres_sombre": "Très sombre",
+          "couvert": "Couvert",
+          "eclaircies": "Éclaircies",
+          "soleil": "Grand soleil"
+        }
+      },
+      "uv_level": {
+        "name": "Niveau UV",
+        "state": {
+          "faible": "Faible",
+          "modere": "Modéré",
+          "eleve": "Élevé",
+          "tres_eleve": "Très élevé",
+          "extreme": "Extrême"
+        }
+      }
+    },
+    "binary_sensor": {
+      "raining": {
+        "name": "Il pleut",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      },
+      "rain_sensor": {
+        "name": "Capteur de pluie mouillé",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      },
+      "daylight": {
+        "name": "Il fait jour",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      },
+      "freezing": {
+        "name": "Il gèle",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      },
+      "frost_risk": {
+        "name": "Risque de givre",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      },
+      "fog_risk": {
+        "name": "Risque de brouillard",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      },
+      "high_heat": {
+        "name": "Forte chaleur",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      },
+      "high_uv": {
+        "name": "UV élevés",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      },
+      "strong_wind": {
+        "name": "Vent fort",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      },
+      "storm": {
+        "name": "Tempête",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      },
+      "pressure_drop": {
+        "name": "Chute rapide de la pression",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      },
+      "battery_low": {
+        "name": "Batterie faible",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      },
+      "online": {
+        "name": "Station connectée",
+        "state": {
+          "off": "Non",
+          "on": "Oui"
+        }
+      }
+    },
+    "button": {
+      "reset_today": {
+        "name": "Remettre à zéro les extrêmes du jour"
+      },
+      "reset_records": {
+        "name": "Remettre à zéro les records"
+      }
+    },
+    "event": {
+      "button": {
+        "name": "Bouton de la station",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "press": "Appui",
+              "double_press": "Double appui",
+              "triple_press": "Triple appui",
+              "long_press": "Appui long",
+              "hold_press": "Appui maintenu"
+            }
+          }
+        }
+      }
+    },
+    "weather": {
+      "weather": {
+        "name": "Météo"
+      }
+    }
+  }
+}

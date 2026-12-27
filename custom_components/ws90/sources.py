@@ -1,0 +1,219 @@
+"""Lecture locale de la station par le réseau : appareil Shelly relais ou serveur « Météo WS90 ».
+
+Uniquement des lectures : aucun réglage des appareils n'est modifié.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+import aiohttp
+
+from .const import PORT_SERVEUR
+from .decode import cle_objet, decoder, est_ws90
+
+DELAI = aiohttp.ClientTimeout(total=8)
+
+
+class ErreurConnexion(Exception):
+    """L'appareil ne répond pas."""
+
+
+class ErreurAuth(Exception):
+    """Mot de passe absent ou refusé."""
+
+
+class StationAbsente(Exception):
+    """L'appareil répond, mais il ne relaie pas de WS90."""
+
+
+@dataclass
+class Releve:
+    """Une lecture obtenue par le réseau."""
+
+    mac: str
+    lecture: dict[str, Any]
+    empreinte: str | None  # identifie le paquet, pour écarter les doublons
+    source: str
+    horodatage: float | None = None  # heure Unix donnée par l'appareil
+    age: float | None = None  # secondes, donné par le serveur
+    rssi: int | None = None
+    nom: str | None = None
+
+
+# mesure du serveur « Météo WS90 » -> clé de l'intégration
+_SERVEUR = {
+    "temp": "temperature",
+    "hum": "humidity",
+    "rosee": "dew_point",
+    "pression": "pressure",
+    "vent": "wind_speed",
+    "rafale": "wind_gust",
+    "direction": "wind_direction",
+    "direction_rafale": "gust_direction",
+    "lux": "illuminance",
+    "uv": "uv_index",
+    "pluie_total": "rain_total",
+    "batterie": "battery",
+    "tension": "voltage",
+    "mouille": "rain_sensor",
+}
+
+
+def nettoyer_hote(texte: str) -> str:
+    """Accepte « 192.168.1.42 », « http://192.168.1.42/ » ou « 192.168.1.42:8190 »."""
+    return texte.strip().removeprefix("http://").split("/")[0].strip()
+
+
+def normaliser_mac(mac: str) -> str:
+    return mac.upper().replace("-", ":")
+
+
+@dataclass
+class SourceReseau:
+    """Interroge un hôte ; son type est détecté au premier accès."""
+
+    session: aiohttp.ClientSession
+    hote: str
+    mot_de_passe: str | None = None
+    type: str | None = None  # « shelly » ou « serveur »
+    nom: str = ""
+    _base: str = ""
+    _middlewares: tuple = field(default=(), repr=False)
+
+    def __post_init__(self) -> None:
+        self.hote = nettoyer_hote(self.hote)
+        if self.mot_de_passe:
+            self._middlewares = (aiohttp.DigestAuthMiddleware("admin", self.mot_de_passe),)
+
+    async def _json(self, base: str, chemin: str, parametres: dict[str, str] | None = None) -> Any:
+        """Renvoie le JSON, ou None si l'appareil ne connaît pas ce chemin."""
+        try:
+            async with self.session.get(
+                f"http://{base}{chemin}", params=parametres, timeout=DELAI, middlewares=self._middlewares
+            ) as r:
+                if r.status == 401:
+                    raise ErreurAuth
+                if r.status != 200:
+                    return None
+                return json.loads(await r.read())
+        except (aiohttp.ClientError, TimeoutError, OSError) as err:
+            raise ErreurConnexion(str(err) or type(err).__name__) from err
+        except ValueError:
+            return None
+
+    async def detecter(self) -> None:
+        """Détermine si l'hôte est un appareil Shelly ou le serveur « Météo WS90 »."""
+        bases = [self.hote] if ":" in self.hote else [self.hote, f"{self.hote}:{PORT_SERVEUR}"]
+        erreur: ErreurConnexion | None = None
+        repond = False
+        for base in bases:
+            try:
+                infos = await self._json(base, "/shelly")
+                if isinstance(infos, dict) and infos.get("mac"):
+                    self.type, self._base = "shelly", base
+                    self.nom = infos.get("name") or infos.get("id") or base
+                    return
+                infos = await self._json(base, "/api/maintenant")
+                if isinstance(infos, dict) and "val" in infos and "en_ligne" in infos:
+                    self.type, self._base, self.nom = "serveur", base, "Serveur Météo WS90"
+                    return
+                repond = True
+            except ErreurConnexion as err:
+                erreur = err
+        if repond or erreur is None:
+            raise StationAbsente
+        raise erreur
+
+    async def lire(self, mac: str | None = None) -> list[Releve]:
+        """Relève la station `mac`, ou toutes les WS90 visibles. Lève StationAbsente s'il n'y en a pas."""
+        if self.type is None:
+            await self.detecter()
+        if self.type == "serveur":
+            releves = await self._lire_serveur()
+        else:
+            releves = await self._lire_relais(mac) or await self._lire_composants(mac)
+        releves = [r for r in releves if mac is None or r.mac == mac]
+        if not releves:
+            raise StationAbsente
+        return releves
+
+    async def _lire_serveur(self) -> list[Releve]:
+        d = await self._json(self._base, "/api/maintenant")
+        if not isinstance(d, dict) or not d.get("mac") or d.get("age") is None:
+            return []
+        lecture = {_SERVEUR[k]: v for k, v in d.get("val", {}).items() if k in _SERVEUR}
+        return [
+            Releve(
+                normaliser_mac(d["mac"]),
+                lecture,
+                None,  # le serveur donne l'âge des données, qui suffit à repérer les doublons
+                self.nom,
+                age=float(d["age"]),
+                rssi=d.get("rssi") or None,
+                nom=d.get("nom") or None,
+            )
+        ]
+
+    async def _lire_relais(self, voulue: str | None) -> list[Releve]:
+        """Annonces Bluetooth brutes que l'appareil Shelly relaie."""
+        d = await self._json(self._base, "/rpc/BLE.CloudRelay.ListInfos")
+        liste = d.get("devices") if isinstance(d, dict) else None
+        if isinstance(liste, dict):  # selon le firmware : objet ou liste d'objets
+            liste = [liste]
+        releves = []
+        for mac, infos in ((m, i) for groupe in liste or [] for m, i in groupe.items()):
+            mac = normaliser_mac(mac)
+            for uuid, texte in (infos.get("sdata") or {}).items():
+                if uuid.lower() != "fcd2":
+                    continue
+                try:
+                    brut = base64.b64decode(texte)
+                except binascii.Error, ValueError:
+                    continue
+                lecture = decoder(brut)
+                nom = infos.get("local_name")
+                if lecture is None or (mac != voulue and not est_ws90(nom, lecture)):
+                    continue
+                releves.append(
+                    Releve(mac, lecture, brut.hex(), self.nom, infos.get("last_seen"), rssi=infos.get("rssi"), nom=nom)
+                )
+        return releves
+
+    async def _lire_composants(self, voulue: str | None) -> list[Releve]:
+        """Capteurs BTHome associés à l'appareil dans l'application Shelly."""
+        lectures: dict[str, dict[str, Any]] = {}
+        heures: dict[str, float] = {}
+        position = 0
+        while True:
+            d = await self._json(
+                self._base,
+                "/rpc/Shelly.GetComponents",
+                {"dynamic_only": "true", "include": '["status","config"]', "offset": str(position)},
+            )
+            composants = d.get("components") if isinstance(d, dict) else None
+            if not composants:
+                break
+            for c in composants:
+                config, statut = c.get("config") or {}, c.get("status") or {}
+                valeur = statut.get("value")
+                if not str(c.get("key", "")).startswith("bthomesensor:") or not isinstance(valeur, (int, float)):
+                    continue
+                cle = cle_objet(config.get("obj_id", -1), config.get("idx") or 0)
+                if cle is None or cle in ("firmware", "packet_id") or not config.get("addr"):
+                    continue
+                mac = normaliser_mac(config["addr"])
+                lectures.setdefault(mac, {})[cle] = float(valeur)
+                heures[mac] = max(heures.get(mac, 0), statut.get("last_updated_ts") or 0)
+            position += len(composants)
+            if position >= d.get("total", 0):
+                break
+        return [
+            Releve(mac, lecture, f"{heures[mac]}{sorted(lecture.items())}", self.nom, heures[mac] or None)
+            for mac, lecture in lectures.items()
+            if mac == voulue or est_ws90(None, lecture)
+        ]

@@ -1,0 +1,25 @@
+{
+  "domain": "ws90",
+  "name": "Shelly Ecowitt WS90",
+  "after_dependencies": ["shelly", "zeroconf"],
+  "bluetooth": [
+    {
+      "connectable": false,
+      "local_name": "SBWS-90*"
+    },
+    {
+      "connectable": false,
+      "service_data_uuid": "0000fcd2-0000-1000-8000-00805f9b34fb"
+    }
+  ],
+  "codeowners": ["@martinxeur"],
+  "config_flow": true,
+  "dependencies": ["bluetooth_adapters", "frontend", "http"],
+  "documentation": "https://github.com/martinxeur/Home-Assistant-WS90",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/martinxeur/Home-Assistant-WS90/issues",
+  "requirements": [],
+  "version": "1.0.0",
+  "zeroconf": ["_shelly._tcp.local."]
+}

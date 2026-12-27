@@ -1,0 +1,306 @@
+{
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "default": "mdi:thermometer"
+      },
+      "feels_like": {
+        "default": "mdi:thermometer-lines"
+      },
+      "apparent_temperature": {
+        "default": "mdi:thermometer-lines"
+      },
+      "wind_chill": {
+        "default": "mdi:snowflake-thermometer"
+      },
+      "humidex": {
+        "default": "mdi:sun-thermometer"
+      },
+      "heat_index": {
+        "default": "mdi:sun-thermometer"
+      },
+      "wet_bulb": {
+        "default": "mdi:thermometer-water"
+      },
+      "temperature_min_today": {
+        "default": "mdi:thermometer-chevron-down"
+      },
+      "temperature_max_today": {
+        "default": "mdi:thermometer-chevron-up"
+      },
+      "temperature_range_today": {
+        "default": "mdi:arrow-expand-vertical"
+      },
+      "feels_like_min_today": {
+        "default": "mdi:thermometer-chevron-down"
+      },
+      "feels_like_max_today": {
+        "default": "mdi:thermometer-chevron-up"
+      },
+      "temperature_min_yesterday": {
+        "default": "mdi:thermometer-chevron-down"
+      },
+      "temperature_max_yesterday": {
+        "default": "mdi:thermometer-chevron-up"
+      },
+      "temperature_change_1h": {
+        "default": "mdi:swap-vertical"
+      },
+      "temperature_change_24h": {
+        "default": "mdi:swap-vertical"
+      },
+      "humidity": {
+        "default": "mdi:water-percent"
+      },
+      "dew_point": {
+        "default": "mdi:water-thermometer"
+      },
+      "frost_point": {
+        "default": "mdi:snowflake-thermometer"
+      },
+      "absolute_humidity": {
+        "default": "mdi:water"
+      },
+      "vapour_pressure": {
+        "default": "mdi:water-outline"
+      },
+      "vapour_pressure_deficit": {
+        "default": "mdi:leaf"
+      },
+      "humidity_min_today": {
+        "default": "mdi:water-minus"
+      },
+      "humidity_max_today": {
+        "default": "mdi:water-plus"
+      },
+      "wind_speed": {
+        "default": "mdi:weather-windy"
+      },
+      "wind_gust": {
+        "default": "mdi:weather-windy-variant"
+      },
+      "wind_direction": {
+        "default": "mdi:compass"
+      },
+      "gust_direction": {
+        "default": "mdi:compass-outline"
+      },
+      "beaufort": {
+        "default": "mdi:windsock"
+      },
+      "wind_speed_10m": {
+        "default": "mdi:weather-windy"
+      },
+      "wind_gust_10m": {
+        "default": "mdi:weather-windy-variant"
+      },
+      "wind_direction_10m": {
+        "default": "mdi:compass"
+      },
+      "gust_factor": {
+        "default": "mdi:division"
+      },
+      "wind_speed_max_today": {
+        "default": "mdi:weather-windy"
+      },
+      "wind_gust_max_today": {
+        "default": "mdi:weather-windy-variant"
+      },
+      "wind_gust_max_yesterday": {
+        "default": "mdi:weather-windy-variant"
+      },
+      "rain_rate": {
+        "default": "mdi:weather-pouring"
+      },
+      "rain_1h": {
+        "default": "mdi:weather-rainy"
+      },
+      "rain_24h": {
+        "default": "mdi:weather-rainy"
+      },
+      "rain_today": {
+        "default": "mdi:weather-rainy"
+      },
+      "rain_yesterday": {
+        "default": "mdi:weather-rainy"
+      },
+      "rain_week": {
+        "default": "mdi:calendar-week"
+      },
+      "rain_month": {
+        "default": "mdi:calendar-month"
+      },
+      "rain_year": {
+        "default": "mdi:calendar"
+      },
+      "rain_event": {
+        "default": "mdi:weather-partly-rainy"
+      },
+      "rain_total": {
+        "default": "mdi:counter"
+      },
+      "rain_rate_max_today": {
+        "default": "mdi:weather-pouring"
+      },
+      "last_rain": {
+        "default": "mdi:clock-outline"
+      },
+      "dry_days": {
+        "default": "mdi:water-off"
+      },
+      "pressure": {
+        "default": "mdi:gauge"
+      },
+      "pressure_sea": {
+        "default": "mdi:gauge"
+      },
+      "pressure_change_1h": {
+        "default": "mdi:swap-vertical"
+      },
+      "pressure_change_3h": {
+        "default": "mdi:swap-vertical"
+      },
+      "pressure_sea_min_today": {
+        "default": "mdi:gauge-low"
+      },
+      "pressure_sea_max_today": {
+        "default": "mdi:gauge-full"
+      },
+      "air_density": {
+        "default": "mdi:weather-dust"
+      },
+      "illuminance": {
+        "default": "mdi:brightness-5"
+      },
+      "irradiance": {
+        "default": "mdi:solar-power"
+      },
+      "uv_index": {
+        "default": "mdi:sun-wireless"
+      },
+      "uv_index_max_today": {
+        "default": "mdi:sun-wireless"
+      },
+      "illuminance_max_today": {
+        "default": "mdi:brightness-7"
+      },
+      "sunshine_today": {
+        "default": "mdi:weather-sunny"
+      },
+      "solar_energy_today": {
+        "default": "mdi:solar-power-variant"
+      },
+      "cloud_base": {
+        "default": "mdi:cloud-arrow-up"
+      },
+      "record_temperature_max": {
+        "default": "mdi:trophy"
+      },
+      "record_temperature_min": {
+        "default": "mdi:trophy"
+      },
+      "record_wind_gust_max": {
+        "default": "mdi:trophy"
+      },
+      "record_rain_day_max": {
+        "default": "mdi:trophy"
+      },
+      "voltage": {
+        "default": "mdi:flash"
+      },
+      "rssi": {
+        "default": "mdi:bluetooth"
+      },
+      "last_seen": {
+        "default": "mdi:clock-check-outline"
+      },
+      "source": {
+        "default": "mdi:access-point"
+      },
+      "packets": {
+        "default": "mdi:counter"
+      },
+      "humidex_level": {
+        "default": "mdi:emoticon-outline"
+      },
+      "dew_point_level": {
+        "default": "mdi:water-check"
+      },
+      "wind_cardinal": {
+        "default": "mdi:compass-rose"
+      },
+      "beaufort_description": {
+        "default": "mdi:windsock"
+      },
+      "rain_level": {
+        "default": "mdi:weather-rainy"
+      },
+      "pressure_trend": {
+        "default": "mdi:trending-up",
+        "state": {
+          "baisse_rapide": "mdi:chevron-double-down",
+          "baisse": "mdi:trending-down",
+          "stable": "mdi:trending-neutral",
+          "hausse": "mdi:trending-up",
+          "hausse_rapide": "mdi:chevron-double-up"
+        }
+      },
+      "forecast": {
+        "default": "mdi:crystal-ball"
+      },
+      "sky": {
+        "default": "mdi:weather-partly-cloudy",
+        "state": {
+          "nuit": "mdi:weather-night",
+          "crepuscule": "mdi:weather-sunset",
+          "tres_sombre": "mdi:weather-cloudy-alert",
+          "couvert": "mdi:weather-cloudy",
+          "eclaircies": "mdi:weather-partly-cloudy",
+          "soleil": "mdi:weather-sunny"
+        }
+      },
+      "uv_level": {
+        "default": "mdi:sunglasses"
+      }
+    },
+    "binary_sensor": {
+      "raining": {
+        "default": "mdi:weather-pouring",
+        "state": {
+          "off": "mdi:weather-cloudy"
+        }
+      },
+      "frost_risk": {
+        "default": "mdi:snowflake-alert"
+      },
+      "fog_risk": {
+        "default": "mdi:weather-fog"
+      },
+      "high_uv": {
+        "default": "mdi:sunglasses"
+      },
+      "strong_wind": {
+        "default": "mdi:weather-windy-variant"
+      },
+      "storm": {
+        "default": "mdi:weather-hurricane"
+      },
+      "pressure_drop": {
+        "default": "mdi:trending-down"
+      }
+    },
+    "button": {
+      "reset_today": {
+        "default": "mdi:restore"
+      },
+      "reset_records": {
+        "default": "mdi:trophy-broken"
+      }
+    },
+    "event": {
+      "button": {
+        "default": "mdi:gesture-tap-button"
+      }
+    }
+  }
+}
