@@ -12,7 +12,6 @@
 
 <p align="center">
   <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=martinxeur&repository=Home-Assistant-WS90&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Ouvrir ce dépôt dans HACS"></a>
-  <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=ws90"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Ajouter l'intégration"></a>
 </p>
 
 ![Tableau de bord par temps ensoleillé](docs/tableau-de-bord.png)
@@ -27,9 +26,22 @@
 
 Il faut Home Assistant **2026.10** ou plus récent.
 
-1. **HACS** → menu ⋮ → **Dépôts personnalisés** → colle `https://github.com/martinxeur/Home-Assistant-WS90`, type **Intégration**.
-2. Cherche « WS90 » dans HACS, **Télécharger**, puis redémarre Home Assistant.
-3. **Paramètres → Appareils et services**. La station est souvent déjà dans « Découvert ». Sinon : **Ajouter une intégration → Shelly Ecowitt WS90**.
+Il faut aussi [HACS](https://hacs.xyz/docs/use/). Fais les étapes **dans l'ordre** :
+
+1. **Ajoute le dépôt dans HACS**, avec ce bouton :
+
+   [![Ouvrir ce dépôt dans HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=martinxeur&repository=Home-Assistant-WS90&category=integration)
+
+   Ou à la main : **HACS** → menu ⋮ → **Dépôts personnalisés** → colle `https://github.com/martinxeur/Home-Assistant-WS90`, type **Intégration**. L'adresse se colle dans HACS, pas dans la boutique des modules complémentaires.
+2. Sur la page « Shelly Ecowitt WS90 » dans HACS, clique sur **Télécharger**.
+3. **Redémarre Home Assistant.**
+4. **Ajoute la station**, avec ce bouton :
+
+   [![Ajouter l'intégration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=ws90)
+
+   Ou à la main : **Paramètres → Appareils et services → Ajouter une intégration → Shelly Ecowitt WS90**. La station est souvent déjà proposée dans « Découvert ».
+
+> Le message « Cette intégration ne prend pas en charge la configuration via l'interface utilisateur » veut dire que les étapes 1 à 3 ne sont pas terminées.
 
 <details>
 <summary>Sans HACS</summary>
