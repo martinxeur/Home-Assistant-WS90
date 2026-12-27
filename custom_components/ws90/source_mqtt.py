@@ -1,4 +1,6 @@
-"""Lecture de la station par MQTT : appareils Shelly reliés au broker, ou serveur « Météo WS90 ».
+"""Lecture de la station par MQTT : Zigbee2MQTT, appareils Shelly relais ou serveur « Météo WS90 ».
+
+Zigbee2MQTT donne ses appareils sur « <base>/bridge/devices » et les mesures sur « <base>/<nom> ».
 
 Les appareils Shelly s'annoncent sur « <préfixe>/online » et répondent aux questions posées sur
 « <préfixe>/rpc ». Uniquement des lectures : aucun réglage des appareils n'est modifié.
@@ -19,8 +21,18 @@ from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import SUJET_SERVEUR
-from .sources import ErreurAuth, ErreurConnexion, Releve, StationAbsente, lire_shelly, releve_serveur
+from .const import NOM_ZIGBEE, SUJET_SERVEUR
+from .sources import (
+    ErreurAuth,
+    ErreurConnexion,
+    Releve,
+    StationAbsente,
+    est_zigbee,
+    lire_shelly,
+    releve_serveur,
+    releve_zigbee,
+    stations_zigbee,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,7 +48,10 @@ class SourceMqtt:
         self.hass = hass
         self.appareils: dict[str, str | None] = {}  # préfixe -> nom, None tant qu'il est inconnu
         self.utiles: set[str] = set()  # préfixes qui relaient la station
-        self.serveurs: dict[str, Releve] = {}
+        self.serveurs: dict[str, Releve] = {}  # derniers relevés publiés d'eux-mêmes, par station
+        self.zigbee: dict[str, tuple[str, str | None]] = {}  # station -> (sujet Zigbee2MQTT, firmware)
+        self._suivis: dict[str, Callable[[], None]] = {}  # sujet Zigbee2MQTT -> désabonnement
+        self._demandes: set[str] = set()
         self._nouveau = nouveau
         self._moi = f"ws90-{uuid4().hex[:12]}"
         self._numeros = count(1)
@@ -64,6 +79,8 @@ class SourceMqtt:
                 ("+/online", self._presence),
                 ("+/+/online", self._presence),
                 (SUJET_SERVEUR, self._serveur),
+                ("+/bridge/devices", self._pont),
+                ("+/+/bridge/devices", self._pont),
             ]
         try:
             for sujet, fonction in abonnements:
@@ -77,6 +94,8 @@ class SourceMqtt:
     def arreter(self) -> None:
         while self._desabonner:
             self._desabonner.pop()()
+        while self._suivis:
+            self._suivis.popitem()[1]()
         for attente in self._attentes.values():
             attente.cancel()
 
@@ -121,6 +140,67 @@ class SourceMqtt:
         if self._nouveau:
             self._nouveau()
         return releve.mac
+
+    async def _pont(self, message: mqtt.ReceiveMessage) -> None:
+        """Liste des appareils de Zigbee2MQTT, publiée aussi à chaque changement de nom."""
+        if not self.recevoir_zigbee(message.topic, message.payload):
+            return
+        self._annonce.set()
+        if not self._nouveau:
+            return  # simple recherche : les mesures ne servent pas
+        sujets = {sujet for sujet, _ in self.zigbee.values()}
+        for sujet in [s for s in self._suivis if s not in sujets]:
+            self._suivis.pop(sujet)()
+        for sujet in sujets - self._suivis.keys():
+            self._suivis[sujet] = lambda: None  # réservé pendant l'abonnement
+            try:
+                fin = await mqtt.async_subscribe(self.hass, sujet, self._mesures)
+            except HomeAssistantError as err:
+                _LOGGER.warning("Abonnement à %s impossible : %s", sujet, err)
+                self._suivis.pop(sujet, None)
+                continue
+            if self.actif and sujet in self._suivis:
+                self._suivis[sujet] = fin
+            else:
+                fin()
+
+    @callback
+    def recevoir_zigbee(self, sujet: str, texte: Any) -> list[str]:
+        """Retient les WS90 d'un Zigbee2MQTT ; renvoie leurs adresses."""
+        base = sujet.removesuffix("/bridge/devices")
+        try:
+            trouvees = stations_zigbee(json.loads(texte))
+        except ValueError, TypeError, AttributeError, KeyError:
+            _LOGGER.debug("Liste d'appareils illisible sur %s", sujet)
+            return []
+        # Une station retirée de Zigbee2MQTT ne doit plus être proposée ni suivie.
+        self.zigbee = {m: x for m, x in self.zigbee.items() if not x[0].startswith(f"{base}/")}
+        self.zigbee |= {mac: (f"{base}/{nom}", firmware) for mac, (nom, firmware) in trouvees.items()}
+        return list(trouvees)
+
+    @callback
+    def _mesures(self, message: mqtt.ReceiveMessage) -> None:
+        for mac, (sujet, firmware) in self.zigbee.items():
+            if sujet != message.topic:
+                continue
+            try:
+                releve = releve_zigbee(mac, json.loads(message.payload), firmware)
+            except ValueError, TypeError:
+                releve = None
+            if releve:
+                self.serveurs[mac] = releve
+                if self._nouveau:
+                    self._nouveau()
+
+    async def _demander(self, mac: str) -> None:
+        """Demande une première mesure : Zigbee2MQTT publie alors tout ce qu'il connaît déjà."""
+        if mac in self._demandes:
+            return
+        self._demandes.add(mac)
+        try:
+            await mqtt.async_publish(self.hass, f"{self.zigbee[mac][0]}/get", json.dumps({"temperature": ""}))
+        except HomeAssistantError as err:
+            _LOGGER.debug("Demande à Zigbee2MQTT impossible : %s", err)
 
     @callback
     def _reponse(self, message: mqtt.ReceiveMessage) -> None:
@@ -173,8 +253,16 @@ class SourceMqtt:
 
     async def lire(self, mac: str | None = None) -> list[Releve]:
         """Relève la station `mac`, ou toutes les WS90 visibles. Lève StationAbsente s'il n'y en a pas."""
-        cibles = set(self.utiles)
         maintenant = time.monotonic()
+        if mac and est_zigbee(mac):  # un relais Bluetooth ne connaît pas cette adresse
+            if mac in self.serveurs:
+                return [self.serveurs[mac]]
+            if mac in self.zigbee:
+                await self._demander(mac)
+            elif maintenant > self._debut + NOUVELLE_RECHERCHE:
+                raise StationAbsente
+            return []
+        cibles = set(self.utiles)
         if not cibles and (not self._recherche or maintenant >= self._recherche + NOUVELLE_RECHERCHE):
             self._recherche = maintenant
             cibles = set(self.appareils)
@@ -183,6 +271,8 @@ class SourceMqtt:
             self.utiles = {p for p, releves in lus.items() if releves and p in self.appareils}
         releves = [r for liste in lus.values() for r in liste]
         releves += [r for m, r in self.serveurs.items() if mac in (None, m)]
+        if mac is None:
+            releves += [Releve(m, {}, None, NOM_ZIGBEE) for m in self.zigbee if m not in self.serveurs]
         if not releves and (mac is None or maintenant > self._debut + NOUVELLE_RECHERCHE):
             raise StationAbsente
         return releves

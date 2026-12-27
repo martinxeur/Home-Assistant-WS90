@@ -220,6 +220,94 @@ async def test_serveur_mqtt(hass: HomeAssistant, mqtt_mock) -> None:
     assert etat(hass, "binary_sensor", "online").state == "on"
 
 
+ZIGBEE = "0x90ab96fffe123456"
+SUJET_Z = "zigbee2mqtt/Station Météo"
+ETAT_Z = {
+    "battery": 100, "battery_voltage": None, "capacitor_voltage": 2.6, "gust_speed": 1.9, "humidity": 85,
+    "illuminance": 17203, "linkquality": 120, "precipitation": 208.9, "pressure": 1009, "rain_status": True,
+    "temperature": 9.7, "uv_index": 1, "voltage": None, "weather_condition": "partlycloudy",
+    "wind_direction": 194, "wind_speed": 1.9,
+}  # fmt: skip
+
+
+def pont(nom: str = "Station Météo") -> str:
+    return json.dumps(
+        [
+            {"ieee_address": "0x0000000000000001", "type": "Coordinator", "friendly_name": "Coordinator"},
+            {
+                "ieee_address": ZIGBEE,
+                "friendly_name": nom,
+                "definition": {"model": "WS90", "vendor": "Shelly"},
+                "software_build_id": "251015/v1.1.6@62",
+            },
+        ]
+    )
+
+
+def etat_z(hass: HomeAssistant, plateforme: str, cle: str):
+    entite = er.async_get(hass).async_get_entity_id(plateforme, DOMAIN, f"{ZIGBEE}_{cle}")
+    return entite and hass.states.get(entite)
+
+
+async def test_zigbee2mqtt(hass: HomeAssistant, mqtt_mock) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=ZIGBEE, data={CONF_ADDRESS: ZIGBEE})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    async_fire_mqtt_message(hass, "zigbee2mqtt/bridge/devices", pont())
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await avancer(hass, 6)
+    mqtt_mock.async_publish.assert_any_call(
+        f"{SUJET_Z}/get", '{"temperature": ""}', 0, False, message_expiry_interval=None
+    )
+
+    async_fire_mqtt_message(hass, SUJET_Z, json.dumps(ETAT_Z))
+    await hass.async_block_till_done()
+    assert float(etat_z(hass, "sensor", "temperature").state) == 9.7
+    assert float(etat_z(hass, "sensor", "wind_gust").state) == pytest.approx(6.84)
+    assert float(etat_z(hass, "sensor", "rain_total").state) == 208.9
+    assert float(etat_z(hass, "sensor", "voltage").state) == 2.6
+    assert float(etat_z(hass, "sensor", "linkquality").state) == 120
+    assert etat_z(hass, "sensor", "source").state == "Zigbee2MQTT"
+    assert etat_z(hass, "binary_sensor", "rain_sensor").state == "on"
+    assert etat_z(hass, "weather", "weather").attributes["temperature"] == 9.7
+    assert etat_z(hass, "sensor", "rssi") is None
+    assert entry.runtime_data.station.firmware == "251015/v1.1.6@62"
+
+    # trame « tout à zéro » puis retour des vraies valeurs : la pluie n'est pas recomptée
+    faux = dict.fromkeys(("pressure", "humidity", "temperature", "precipitation"), 0)
+    for suite in (faux, {"precipitation": 209.3}):
+        async_fire_mqtt_message(hass, SUJET_Z, json.dumps(ETAT_Z | suite))
+        await hass.async_block_till_done()
+        assert float(etat_z(hass, "sensor", "temperature").state) == 9.7
+        assert float(etat_z(hass, "sensor", "pressure").state) == 1009
+    assert float(etat_z(hass, "sensor", "rain_today").state) == pytest.approx(0.4)
+
+    # station renommée dans Zigbee2MQTT
+    async_fire_mqtt_message(hass, "zigbee2mqtt/bridge/devices", pont("jardin/météo"))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    async_fire_mqtt_message(hass, SUJET_Z, json.dumps(ETAT_Z | {"temperature": 1}))
+    async_fire_mqtt_message(hass, "zigbee2mqtt/jardin/météo", json.dumps(ETAT_Z | {"temperature": 11}))
+    await hass.async_block_till_done()
+    assert float(etat_z(hass, "sensor", "temperature").state) == 11
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_decouverte_zigbee(hass: HomeAssistant, mqtt_mock) -> None:
+    async def decouvrir(texte: str) -> dict:
+        infos = MqttServiceInfo("zigbee2mqtt/bridge/devices", texte, 0, True, "", 0.0)
+        return await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_MQTT}, data=infos)
+
+    assert (await decouvrir("[]"))["reason"] == "no_station"
+    assert (await decouvrir("illisible"))["reason"] == "no_station"
+    r = await decouvrir(pont())
+    assert r["step_id"] == "confirm"
+    assert r["description_placeholders"]["source"] == "Zigbee2MQTT"
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
+    assert r["type"] is FlowResultType.CREATE_ENTRY
+    assert r["data"] == {CONF_ADDRESS: ZIGBEE}
+    assert (await decouvrir(pont()))["reason"] == "already_configured"
+
+
 async def test_sans_mqtt(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, unique_id=MAC, data={CONF_ADDRESS: MAC})
     entry.add_to_hass(hass)

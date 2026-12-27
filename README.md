@@ -22,22 +22,17 @@
 
 Il faut Home Assistant **2026.10** ou plus récent.
 
-### 1. Prépare MQTT
+### 1. Fais arriver la station en MQTT
 
-Il faut un broker et l'intégration MQTT de Home Assistant. Si tu les as déjà, passe à l'étape 2.
+Un seul de ces moyens suffit.
 
-1. **Paramètres → Applications** : installe **Mosquitto broker** et démarre-le.
-2. **Paramètres → Appareils et services** : ajoute **MQTT**, souvent déjà proposé dans « Découvert ».
-3. **Paramètres → Personnes → Utilisateurs** : crée un utilisateur pour tes appareils, par exemple `mqtt`. Son nom et son mot de passe serviront à l'étape 2.
-
-### 2. Fais publier la station en MQTT
-
-La WS90 n'a ni Wi-Fi ni MQTT : un appareil doit la recevoir et transmettre. Un seul des deux suffit.
-
-- **Un appareil Shelly** (Plus, Pro, Gen3, Gen4 ou BLU Gateway) auquel la WS90 est ajoutée dans l'application Shelly. Ouvre sa page web (son adresse IP dans un navigateur), va dans les réglages **MQTT**, active-le, mets l'adresse de Home Assistant suivie de `:1883`, l'utilisateur et le mot de passe, puis enregistre et redémarre l'appareil. L'option « RPC » de cette page doit rester activée.
+- **Zigbee2MQTT (conseillé)** : si ta WS90 est déjà dans Zigbee2MQTT, il n'y a rien à préparer, passe à l'étape 2.
+- **Un appareil Shelly** (Plus, Pro, Gen3, Gen4 ou BLU Gateway) auquel la WS90 est ajoutée en Bluetooth dans l'application Shelly. Ouvre sa page web (son adresse IP dans un navigateur), va dans les réglages **MQTT**, active-le, mets l'adresse de Home Assistant suivie de `:1883`, un utilisateur et son mot de passe, puis enregistre et redémarre l'appareil. L'option « RPC » de cette page doit rester activée.
 - **Le serveur « Météo WS90 »**, version 1.2 ou plus récente : sur sa page, **Connexion et réglages → MQTT**.
 
-### 3. Installe l'intégration
+Il faut aussi l'intégration **MQTT** de Home Assistant et un broker, par exemple **Mosquitto broker** (**Paramètres → Applications**). Avec Zigbee2MQTT, tu les as normalement déjà.
+
+### 2. Installe l'intégration
 
 1. **Paramètres → Marketplace → Ajouter grâce à un lien**, puis colle :
 
@@ -61,7 +56,12 @@ Copie le dossier `custom_components/ws90` de ce dépôt dans le dossier `custom_
 
 ## D'où viennent les mesures
 
-Home Assistant lit la station par **MQTT**, sans jamais utiliser son propre Bluetooth. L'intégration repère les appareils Shelly présents sur le broker, garde ceux qui reçoivent la station et les interroge toutes les 5 secondes. Elle ne change aucun de leurs réglages.
+Home Assistant lit la station par **MQTT**, sans jamais utiliser son propre Bluetooth :
+
+- **avec Zigbee2MQTT**, l'intégration suit directement les messages de la station, même si tu la renommes. Une valeur qui ne change pas n'est renvoyée qu'environ une fois par heure : la station n'est donc déclarée hors ligne qu'après 2 h de silence. Les appuis sur son bouton et la puissance du signal en dBm n'existent pas dans ce mode ; la qualité du lien Zigbee les remplace ;
+- **avec un appareil Shelly**, elle repère ceux qui reçoivent la station et les interroge toutes les 5 secondes, sans changer leurs réglages.
+
+L'appareil créé par Zigbee2MQTT reste en place : l'intégration en ajoute un second, « Station WS90 », avec les cumuls, les records, la prévision et la carte.
 
 Dans **Paramètres → Appareils et services → WS90 → Configurer**, on peut corriger l'altitude, et donner l'adresse IP d'un appareil Shelly ou du serveur « Météo WS90 » pour le lire directement si MQTT n'est pas disponible.
 
@@ -239,6 +239,6 @@ Plus une entité **Météo**, utilisable avec les cartes météo de Home Assista
 
 ## Un problème ?
 
-- **La station n'est pas trouvée** : vérifie qu'elle apparaît dans l'application Shelly, puis que cet appareil Shelly indique bien « connecté » dans ses réglages MQTT.
+- **La station n'est pas trouvée** : en Zigbee, vérifie qu'elle apparaît dans Zigbee2MQTT avec le modèle « WS90 ». Avec un appareil Shelly, vérifie que la station est dans l'application Shelly et que l'appareil indique « connecté » dans ses réglages MQTT.
 - **La carte n'apparaît pas** : recharge la page avec Ctrl + F5. Sur téléphone, ferme et rouvre l'application.
 - **Autre chose** : ouvre un [ticket](https://github.com/martinxeur/Home-Assistant-WS90/issues) avec le fichier de diagnostic (WS90 → ⋮ → Télécharger les diagnostics). L'adresse de la station, l'adresse réseau et le mot de passe y sont masqués.

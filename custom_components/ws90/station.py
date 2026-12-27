@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from . import meteo
-from .const import MUETTE_APRES
+from .const import MUETTE_APRES, MUETTE_APRES_ZIGBEE
 
 HEURE = 3600
 JOUR = 86400
@@ -38,7 +38,18 @@ _HORS_MESURES = {"packet_id", "button", "firmware"}
 class Station:
     """Reçoit les lectures et calcule toutes les valeurs exposées."""
 
-    def __init__(self, altitude: float = 0, elevation_soleil: Callable[[datetime], float] | None = None) -> None:
+    def __init__(
+        self,
+        altitude: float = 0,
+        elevation_soleil: Callable[[datetime], float] | None = None,
+        *,
+        sur_changement: bool = False,
+    ) -> None:
+        """`sur_changement` : la station n'émet que si une valeur change (Zigbee), un silence est donc normal."""
+        self._sur_changement = sur_changement
+        self._muette_apres = MUETTE_APRES_ZIGBEE if sur_changement else MUETTE_APRES
+        self._trou_pluie = HEURE if sur_changement else TROU
+        self._trou_soleil = 900 if sur_changement else 120
         self.altitude = altitude
         self._elevation = elevation_soleil or (lambda _: 0.0)
         self.valeurs: dict[str, float] = {}
@@ -81,6 +92,7 @@ class Station:
             return False
         ts = quand.timestamp()
         self.changer_jour(quand)
+        lecture = {k: v for k, v in lecture.items() if not self._aberrante(k, v)}
         self.paquets += 1
         self.derniere = max(self.derniere, quand) if self.derniere else quand
         self.source = source
@@ -103,6 +115,21 @@ class Station:
             self._noter_soleil(quand, float(lecture["illuminance"]))
         self._noter_extremes(quand, lecture)
         return True
+
+    def _aberrante(self, cle: str, valeur: Any) -> bool:
+        """La station envoie parfois une trame « tout à zéro », suivie des vraies valeurs.
+
+        Prise au sérieux, elle ferait recompter toute la pluie depuis l'installation.
+        """
+        if cle == "rain_total":
+            return valeur == 0 and self._compteur is not None and self._compteur[1] > 1
+        if cle == "pressure":
+            return valeur < 300
+        if cle == "humidity":
+            return valeur < 1
+        if cle == "temperature":
+            return valeur == 0 and abs(self.valeurs.get("temperature", 0)) > 5
+        return False
 
     @staticmethod
     def _oublier(file: deque, limite: float) -> None:
@@ -127,7 +154,7 @@ class Station:
         for cle in ("rain_today", "rain_week", "rain_month", "rain_year", "rain_event"):
             self.cumuls[cle] = round(self.cumuls.get(cle, 0) + delta, 2)
         self.derniere_pluie = ts
-        self._pluie.append((ts, delta, ts - precedent[0] <= TROU))
+        self._pluie.append((ts, delta, ts - precedent[0] <= self._trou_pluie))
         self._oublier(self._pluie, ts - 25 * HEURE)
         self._record("rain_day_max", self.cumuls["rain_today"], ts, max)
 
@@ -139,7 +166,7 @@ class Station:
         elevation = self._elevation(quand)
         if elevation >= 5:
             self._ciel_jour = meteo.etat_ciel(lux, elevation)
-        if not 0 < duree <= 120:
+        if not 0 < duree <= self._trou_soleil:
             return
         watts = lux / meteo.LUX_PAR_WATT
         self.cumuls["solar_energy_today"] = self.cumuls.get("solar_energy_today", 0) + watts * duree / 3.6e6
@@ -225,7 +252,7 @@ class Station:
         return proche[1] if proche and abs(proche[0] - cible) <= 1200 else None
 
     def en_ligne(self, maintenant: datetime) -> bool:
-        return self.derniere is not None and (maintenant - self.derniere).total_seconds() < MUETTE_APRES
+        return self.derniere is not None and (maintenant - self.derniere).total_seconds() < self._muette_apres
 
     def calculer(self, maintenant: datetime) -> dict[str, Any]:
         """Toutes les valeurs, par clé d'entité. Une clé absente = donnée pas encore connue."""
@@ -284,6 +311,8 @@ class Station:
         if direction is not None:
             r["wind_cardinal"] = meteo.point_cardinal(direction)
         self._oublier(self._vent, ts - FENETRE_VENT)
+        if not self._vent and self._sur_changement and vent is not None and self.en_ligne(maintenant):
+            self._vent.append((ts, vent, rafale, direction))  # pas de nouvelle : le vent n'a pas changé
         vitesses = [x[1] for x in self._vent if x[1] is not None]
         if vitesses:
             r["wind_speed_10m"] = sum(vitesses) / len(vitesses)

@@ -185,3 +185,14 @@ def test_sauvegarde() -> None:
     assert copie.exporter() == s.exporter()
     _pluie(copie, 11.5, MIDI + timedelta(minutes=10))  # le cumul continue après un redémarrage
     assert copie.calculer(MIDI + timedelta(minutes=10))["rain_today"] == pytest.approx(1.5)
+
+
+def test_zigbee_silencieux() -> None:
+    """En Zigbee, sans changement, rien n'est envoyé : les valeurs restent valables."""
+    s = Station(sur_changement=True)
+    debut = MIDI
+    s.recevoir({"temperature": 20.0, "wind_speed": 2.0, "wind_gust": 3.0}, debut, "x")
+    r = s.calculer(debut + timedelta(minutes=50))
+    assert r["online"]
+    assert r["wind_speed_10m"] == 2
+    assert not s.calculer(debut + timedelta(hours=3))["online"]

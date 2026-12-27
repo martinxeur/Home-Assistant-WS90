@@ -41,7 +41,7 @@ const GROUPES = {
   pression: ["forecast", "pressure_trend", "pressure_sea", "pressure", "pressure_change_1h", "pressure_change_3h", "pressure_sea_min_today", "pressure_sea_max_today", "air_density"],
   soleil: ["sky", "daylight", "illuminance", "irradiance", "uv_index", "uv_level", "uv_index_max_today", "illuminance_max_today", "sunshine_today", "solar_energy_today", "cloud_base"],
   records: ["record_temperature_max", "record_temperature_min", "record_wind_gust_max", "record_rain_day_max", "reset_records", "reset_today"],
-  station: ["online", "battery", "battery_low", "voltage", "rssi", "last_seen", "source", "packets", "button"],
+  station: ["online", "battery", "battery_low", "voltage", "battery_voltage", "linkquality", "rssi", "last_seen", "source", "packets", "button"],
 };
 
 /** { appareil: { clé: entity_id } } pour toutes les stations WS90. */

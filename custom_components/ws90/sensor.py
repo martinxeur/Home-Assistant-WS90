@@ -40,6 +40,7 @@ from .const import CONF_ALTITUDE
 from .coordinator import WS90ConfigEntry
 from .entity import WS90Entity
 from .meteo import POINTS
+from .sources import est_zigbee
 
 PARALLEL_UPDATES = 0
 
@@ -259,15 +260,21 @@ CAPTEURS: list[Description] = [
     Description(key="source", durable=True, **_DIAG),
     _brut("packets", None, state_class=Etat.TOTAL_INCREASING, durable=True, **_DIAG),
 ]
-# Certains firmwares n'envoient pas cette mesure : créée seulement quand elle arrive.
-SI_RECUE = [_angle("gust_direction")]
+# Dépend du firmware ou du mode de réception : créées seulement quand elles arrivent.
+SI_RECUE = [
+    _angle("gust_direction"),
+    _brut("battery_voltage", UnitOfElectricPotential.VOLT, 1, device_class=Classe.VOLTAGE, **_DIAG),
+    _brut("linkquality", "lqi", **_DIAG),
+]
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: WS90ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities(WS90Capteur(coordinator, d) for d in CAPTEURS)
+    async_add_entities(
+        WS90Capteur(coordinator, d) for d in CAPTEURS if d.key != "rssi" or not est_zigbee(coordinator.mac)
+    )
     attendus = list(SI_RECUE)
 
     def verifier() -> None:

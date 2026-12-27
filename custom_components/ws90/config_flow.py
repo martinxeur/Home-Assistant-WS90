@@ -24,13 +24,14 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.helpers.service_info.mqtt import MqttServiceInfo
 
-from .const import CONF_ALTITUDE, DOMAIN
+from .const import CONF_ALTITUDE, DOMAIN, NOM_ZIGBEE
 from .source_mqtt import SourceMqtt
 from .sources import (
     ErreurAuth,
     ErreurConnexion,
     SourceReseau,
     StationAbsente,
+    est_zigbee,
     nettoyer_hote,
 )
 
@@ -86,7 +87,7 @@ class WS90ConfigFlow(ConfigFlow, domain=DOMAIN):
     # ---- découverte automatique ----
 
     async def async_step_mqtt(self, discovery_info: MqttServiceInfo) -> ConfigFlowResult:
-        """Un appareil Shelly ou le serveur Météo WS90 s'annonce : connaît-il une WS90 ?"""
+        """Zigbee2MQTT, un appareil Shelly ou le serveur Météo WS90 s'annonce : connaît-il une WS90 ?"""
         source = SourceMqtt(self.hass)
         if discovery_info.topic.endswith("/online"):
             if discovery_info.payload != "true":
@@ -101,6 +102,12 @@ class WS90ConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_abort(reason="no_station")
             finally:
                 source.arreter()
+        elif discovery_info.topic.endswith("/bridge/devices"):
+            trouvees = source.recevoir_zigbee(discovery_info.topic, discovery_info.payload)
+            if not trouvees:
+                return self.async_abort(reason="no_station")
+            deja = self._async_current_ids()
+            self._mac = next((mac for mac in trouvees if mac not in deja), trouvees[0])
         elif mac := source.recevoir_serveur(discovery_info.payload):
             self._mac = mac
         else:
@@ -116,7 +123,7 @@ class WS90ConfigFlow(ConfigFlow, domain=DOMAIN):
         self.context["title_placeholders"] = {"name": f"WS90 {self._mac[-5:]}"}
         return self.async_show_form(
             step_id="confirm",
-            description_placeholders={"mac": self._mac, "source": self._hote or "MQTT"},
+            description_placeholders={"mac": self._mac, "source": NOM_ZIGBEE if est_zigbee(self._mac) else "MQTT"},
         )
 
     # ---- ajout manuel ----
@@ -136,7 +143,10 @@ class WS90ConfigFlow(ConfigFlow, domain=DOMAIN):
         trouvees = [mac for mac in trouvees if mac not in deja]
         if not trouvees:
             return self.async_abort(reason="already_configured")
-        options = [SelectOptionDict(value=mac, label=f"WS90 {mac}") for mac in trouvees]
+        options = [
+            SelectOptionDict(value=mac, label=f"WS90 {mac}{f' ({NOM_ZIGBEE})' if est_zigbee(mac) else ''}")
+            for mac in trouvees
+        ]
         options.append(SelectOptionDict(value=MANUEL, label=MANUEL))
         return self.async_show_form(
             step_id="user",

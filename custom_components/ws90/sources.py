@@ -15,7 +15,7 @@ from typing import Any
 
 import aiohttp
 
-from .const import PORT_SERVEUR
+from .const import NOM_ZIGBEE, PORT_SERVEUR
 from .decode import cle_objet, decoder, est_ws90
 
 DELAI = aiohttp.ClientTimeout(total=8)
@@ -66,9 +66,33 @@ _SERVEUR = {
 }
 
 
+# mesure publiée par Zigbee2MQTT -> clé de l'intégration
+_ZIGBEE = {
+    "temperature": "temperature",
+    "humidity": "humidity",
+    "pressure": "pressure",
+    "wind_speed": "wind_speed",
+    "gust_speed": "wind_gust",
+    "wind_direction": "wind_direction",
+    "illuminance": "illuminance",
+    "uv_index": "uv_index",
+    "precipitation": "rain_total",
+    "rain_status": "rain_sensor",
+    "battery": "battery",
+    "battery_voltage": "battery_voltage",
+    "capacitor_voltage": "voltage",
+    "linkquality": "linkquality",
+}
+
+
 def nettoyer_hote(texte: str) -> str:
     """Accepte « 192.168.1.42 », « http://192.168.1.42/ » ou « 192.168.1.42:8190 »."""
     return texte.strip().removeprefix("http://").split("/")[0].strip()
+
+
+def est_zigbee(mac: str) -> bool:
+    """Une adresse Zigbee s'écrit « 0x… » ; les autres sources donnent l'adresse Bluetooth."""
+    return mac.startswith("0x")
 
 
 def normaliser_mac(mac: str) -> str:
@@ -94,6 +118,27 @@ def releve_serveur(d: Any, source: str) -> Releve | None:
         rssi=d.get("rssi") or None,
         nom=d.get("nom") or None,
     )
+
+
+def stations_zigbee(d: Any) -> dict[str, tuple[str, str | None]]:
+    """WS90 de la liste d'appareils de Zigbee2MQTT : adresse -> (nom, firmware)."""
+    stations = {}
+    for a in d if isinstance(d, list) else []:
+        if (a.get("definition") or {}).get("model") == "WS90" or a.get("model_id") == "Ecowitt WS90":
+            stations[a["ieee_address"].lower()] = (a["friendly_name"], a.get("software_build_id"))
+    return stations
+
+
+def releve_zigbee(mac: str, d: Any, firmware: str | None) -> Releve | None:
+    """Traduit l'état publié par Zigbee2MQTT. Une mesure pas encore reçue y vaut « null »."""
+    if not isinstance(d, dict):
+        return None
+    lecture: dict[str, Any] = {_ZIGBEE[k]: v for k, v in d.items() if k in _ZIGBEE and isinstance(v, (int, float))}
+    if not lecture:
+        return None
+    if firmware:
+        lecture["firmware"] = firmware
+    return Releve(mac, lecture, f"zigbee {time.time()}", NOM_ZIGBEE)
 
 
 async def lire_shelly(appel: Appel, source: str, mac: str | None) -> list[Releve]:

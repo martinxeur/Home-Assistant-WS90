@@ -22,7 +22,7 @@
       },
       "rien": {
         "title": "No station found over MQTT",
-        "description": "MQTT works, but no device there provides WS90 readings. Check that the station has been added to a Shelly device in the Shelly app, and that MQTT is enabled in the settings of that device, with the same broker as Home Assistant.",
+        "description": "MQTT works, but no device there provides WS90 readings. With Zigbee, check that the station appears in Zigbee2MQTT. With Bluetooth, check that it has been added to a Shelly device and that MQTT is enabled in the settings of that device. Either way, the broker must be the one Home Assistant uses.",
         "menu_options": {
           "user": "Search again",
           "host": "Enter an IP address instead"
@@ -296,6 +296,12 @@
       },
       "rssi": {
         "name": "Radio signal"
+      },
+      "linkquality": {
+        "name": "Zigbee link quality"
+      },
+      "battery_voltage": {
+        "name": "Battery voltage"
       },
       "last_seen": {
         "name": "Last data received"

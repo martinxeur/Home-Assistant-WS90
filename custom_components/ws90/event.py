@@ -9,6 +9,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import WS90ConfigEntry, signal_bouton
 from .entity import WS90Entity
+from .sources import est_zigbee
 
 PARALLEL_UPDATES = 0
 APPUIS = {1: "press", 2: "double_press", 3: "triple_press", 4: "long_press", 0x80: "hold_press"}
@@ -17,6 +18,8 @@ APPUIS = {1: "press", 2: "double_press", 3: "triple_press", 4: "long_press", 0x8
 async def async_setup_entry(
     hass: HomeAssistant, entry: WS90ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
+    if est_zigbee(entry.runtime_data.mac):
+        return  # Zigbee2MQTT ne transmet pas les appuis sur le bouton
     async_add_entities(
         [
             WS90Evenement(

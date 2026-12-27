@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_ALTITUDE, DOMAIN
 from .source_mqtt import SourceMqtt
-from .sources import ErreurAuth, ErreurConnexion, Releve, SourceReseau, StationAbsente
+from .sources import ErreurAuth, ErreurConnexion, Releve, SourceReseau, StationAbsente, est_zigbee
 from .station import Station
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,6 +57,7 @@ class WS90Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.station = Station(
             entry.options.get(CONF_ALTITUDE, hass.config.elevation),
             lambda quand: elevation(lieu, quand),
+            sur_changement=est_zigbee(self.mac),
         )
         self.reseau = (
             SourceReseau(async_get_clientsession(hass), hote, entry.options.get(CONF_PASSWORD)) if hote else None
@@ -86,7 +87,7 @@ class WS90Coordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @callback
     def _serveur_recu(self) -> None:
-        """Le serveur Météo WS90 vient de publier : inutile d'attendre la prochaine lecture."""
+        """Zigbee2MQTT ou le serveur Météo WS90 vient de publier : inutile d'attendre la prochaine lecture."""
         if releve := self.mqtt.serveurs.get(self.mac):
             self._ingerer(releve, self._heure(releve), releve.rssi)
             self.async_set_updated_data(self.station.calculer(dt_util.now()))
@@ -127,7 +128,10 @@ class WS90Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         except ErreurConnexion as err:
             self._signaler(nom, f"ne répond pas ({err})")
         except StationAbsente:
-            self._signaler(nom, "aucun appareil ne relaie la WS90")
+            self._signaler(
+                nom,
+                "station absente de Zigbee2MQTT" if est_zigbee(self.mac) else "aucun appareil ne relaie la WS90",
+            )
 
     def _heure(self, releve: Releve) -> datetime:
         """Date un relevé. L'horloge des appareils n'est utilisée qu'au premier, pour ne pas

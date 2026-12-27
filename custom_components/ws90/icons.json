@@ -211,6 +211,12 @@
       "rssi": {
         "default": "mdi:signal"
       },
+      "linkquality": {
+        "default": "mdi:zigbee"
+      },
+      "battery_voltage": {
+        "default": "mdi:flash"
+      },
       "last_seen": {
         "default": "mdi:clock-check-outline"
       },

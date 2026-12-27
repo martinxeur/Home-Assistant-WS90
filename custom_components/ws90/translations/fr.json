@@ -22,7 +22,7 @@
       },
       "rien": {
         "title": "Station introuvable en MQTT",
-        "description": "MQTT fonctionne, mais aucun appareil n'y donne les mesures d'une WS90. Vérifie que la station est ajoutée à un appareil Shelly dans l'application Shelly, et que MQTT est activé dans les réglages de cet appareil, vers le même broker que Home Assistant.",
+        "description": "MQTT fonctionne, mais aucun appareil n'y donne les mesures d'une WS90. En Zigbee, vérifie que la station apparaît dans Zigbee2MQTT. En Bluetooth, vérifie qu'elle est ajoutée à un appareil Shelly et que MQTT est activé dans les réglages de cet appareil. Dans les deux cas, le broker doit être celui de Home Assistant.",
         "menu_options": {
           "user": "Chercher à nouveau",
           "host": "Donner une adresse IP à la place"
@@ -296,6 +296,12 @@
       },
       "rssi": {
         "name": "Signal radio"
+      },
+      "linkquality": {
+        "name": "Qualité du lien Zigbee"
+      },
+      "battery_voltage": {
+        "name": "Tension de la batterie"
       },
       "last_seen": {
         "name": "Dernières données reçues"

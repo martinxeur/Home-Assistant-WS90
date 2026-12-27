@@ -12,12 +12,14 @@
   ],
   "documentation": "https://github.com/martinxeur/Home-Assistant-WS90",
   "integration_type": "device",
-  "iot_class": "local_polling",
+  "iot_class": "local_push",
   "issue_tracker": "https://github.com/martinxeur/Home-Assistant-WS90/issues",
   "mqtt": [
+    "+/bridge/devices",
+    "+/+/bridge/devices",
     "+/online",
     "meteo-ws90/+/etat"
   ],
   "requirements": [],
-  "version": "2.0.0"
+  "version": "2.1.0"
 }
