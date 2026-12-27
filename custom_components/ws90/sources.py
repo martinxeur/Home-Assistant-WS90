@@ -1,4 +1,4 @@
-"""Lecture locale de la station par le réseau : appareil Shelly relais ou serveur « Météo WS90 ».
+"""Lecture de la station par un appareil Shelly ou par le serveur « Météo WS90 ».
 
 Uniquement des lectures : aucun réglage des appareils n'est modifié.
 """
@@ -8,6 +8,8 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -73,6 +75,92 @@ def normaliser_mac(mac: str) -> str:
     return mac.upper().replace("-", ":")
 
 
+type Appel = Callable[[str, dict[str, Any] | None], Awaitable[Any]]
+
+
+def releve_serveur(d: Any, source: str) -> Releve | None:
+    """Traduit l'état donné par le serveur « Météo WS90 », en HTTP (âge) ou en MQTT (heure)."""
+    if not isinstance(d, dict) or not d.get("mac"):
+        return None
+    heure = d.get("heure")
+    if heure is None and d.get("age") is None:
+        return None
+    return Releve(
+        normaliser_mac(d["mac"]),
+        {_SERVEUR[k]: v for k, v in d.get("val", {}).items() if k in _SERVEUR},
+        str(heure) if heure is not None else None,  # sinon l'âge des données suffit à repérer les doublons
+        source,
+        age=float(d["age"]) if heure is None else max(0.0, time.time() - float(heure)),
+        rssi=d.get("rssi") or None,
+        nom=d.get("nom") or None,
+    )
+
+
+async def lire_shelly(appel: Appel, source: str, mac: str | None) -> list[Releve]:
+    """Lit la station à travers un appareil Shelly, quel que soit le moyen de l'interroger."""
+    return await _lire_relais(appel, source, mac) or await _lire_composants(appel, source, mac)
+
+
+async def _lire_relais(appel: Appel, source: str, voulue: str | None) -> list[Releve]:
+    """Annonces Bluetooth brutes que l'appareil Shelly relaie."""
+    d = await appel("BLE.CloudRelay.ListInfos")
+    liste = d.get("devices") if isinstance(d, dict) else None
+    if isinstance(liste, dict):  # selon le firmware : objet ou liste d'objets
+        liste = [liste]
+    releves = []
+    for mac, infos in ((m, i) for groupe in liste or [] for m, i in groupe.items()):
+        mac = normaliser_mac(mac)
+        for uuid, texte in (infos.get("sdata") or {}).items():
+            if uuid.lower() != "fcd2":
+                continue
+            try:
+                brut = base64.b64decode(texte)
+            except binascii.Error, ValueError:
+                continue
+            lecture = decoder(brut)
+            nom = infos.get("local_name")
+            if lecture is None or (mac != voulue and not est_ws90(nom, lecture)):
+                continue
+            releves.append(
+                Releve(mac, lecture, brut.hex(), source, infos.get("last_seen"), rssi=infos.get("rssi"), nom=nom)
+            )
+    return releves
+
+
+async def _lire_composants(appel: Appel, source: str, voulue: str | None) -> list[Releve]:
+    """Capteurs BTHome associés à l'appareil dans l'application Shelly."""
+    lectures: dict[str, dict[str, Any]] = {}
+    heures: dict[str, float] = {}
+    position = 0
+    while True:
+        d = await appel(
+            "Shelly.GetComponents",
+            {"dynamic_only": True, "include": ["status", "config"], "offset": position},
+        )
+        composants = d.get("components") if isinstance(d, dict) else None
+        if not composants:
+            break
+        for c in composants:
+            config, statut = c.get("config") or {}, c.get("status") or {}
+            valeur = statut.get("value")
+            if not str(c.get("key", "")).startswith("bthomesensor:") or not isinstance(valeur, (int, float)):
+                continue
+            cle = cle_objet(config.get("obj_id", -1), config.get("idx") or 0)
+            if cle is None or cle in ("firmware", "packet_id") or not config.get("addr"):
+                continue
+            mac = normaliser_mac(config["addr"])
+            lectures.setdefault(mac, {})[cle] = float(valeur)
+            heures[mac] = max(heures.get(mac, 0), statut.get("last_updated_ts") or 0)
+        position += len(composants)
+        if position >= d.get("total", 0):
+            break
+    return [
+        Releve(mac, lecture, f"{heures[mac]}{sorted(lecture.items())}", source, heures[mac] or None)
+        for mac, lecture in lectures.items()
+        if mac == voulue or est_ws90(None, lecture)
+    ]
+
+
 @dataclass
 class SourceReseau:
     """Interroge un hôte ; son type est détecté au premier accès."""
@@ -136,84 +224,17 @@ class SourceReseau:
         if self.type == "serveur":
             releves = await self._lire_serveur()
         else:
-            releves = await self._lire_relais(mac) or await self._lire_composants(mac)
+            releves = await lire_shelly(self._rpc, self.nom, mac)
         releves = [r for r in releves if mac is None or r.mac == mac]
         if not releves:
             raise StationAbsente
         return releves
 
     async def _lire_serveur(self) -> list[Releve]:
-        d = await self._json(self._base, "/api/maintenant")
-        if not isinstance(d, dict) or not d.get("mac") or d.get("age") is None:
-            return []
-        lecture = {_SERVEUR[k]: v for k, v in d.get("val", {}).items() if k in _SERVEUR}
-        return [
-            Releve(
-                normaliser_mac(d["mac"]),
-                lecture,
-                None,  # le serveur donne l'âge des données, qui suffit à repérer les doublons
-                self.nom,
-                age=float(d["age"]),
-                rssi=d.get("rssi") or None,
-                nom=d.get("nom") or None,
-            )
-        ]
+        releve = releve_serveur(await self._json(self._base, "/api/maintenant"), self.nom)
+        return [releve] if releve else []
 
-    async def _lire_relais(self, voulue: str | None) -> list[Releve]:
-        """Annonces Bluetooth brutes que l'appareil Shelly relaie."""
-        d = await self._json(self._base, "/rpc/BLE.CloudRelay.ListInfos")
-        liste = d.get("devices") if isinstance(d, dict) else None
-        if isinstance(liste, dict):  # selon le firmware : objet ou liste d'objets
-            liste = [liste]
-        releves = []
-        for mac, infos in ((m, i) for groupe in liste or [] for m, i in groupe.items()):
-            mac = normaliser_mac(mac)
-            for uuid, texte in (infos.get("sdata") or {}).items():
-                if uuid.lower() != "fcd2":
-                    continue
-                try:
-                    brut = base64.b64decode(texte)
-                except binascii.Error, ValueError:
-                    continue
-                lecture = decoder(brut)
-                nom = infos.get("local_name")
-                if lecture is None or (mac != voulue and not est_ws90(nom, lecture)):
-                    continue
-                releves.append(
-                    Releve(mac, lecture, brut.hex(), self.nom, infos.get("last_seen"), rssi=infos.get("rssi"), nom=nom)
-                )
-        return releves
-
-    async def _lire_composants(self, voulue: str | None) -> list[Releve]:
-        """Capteurs BTHome associés à l'appareil dans l'application Shelly."""
-        lectures: dict[str, dict[str, Any]] = {}
-        heures: dict[str, float] = {}
-        position = 0
-        while True:
-            d = await self._json(
-                self._base,
-                "/rpc/Shelly.GetComponents",
-                {"dynamic_only": "true", "include": '["status","config"]', "offset": str(position)},
-            )
-            composants = d.get("components") if isinstance(d, dict) else None
-            if not composants:
-                break
-            for c in composants:
-                config, statut = c.get("config") or {}, c.get("status") or {}
-                valeur = statut.get("value")
-                if not str(c.get("key", "")).startswith("bthomesensor:") or not isinstance(valeur, (int, float)):
-                    continue
-                cle = cle_objet(config.get("obj_id", -1), config.get("idx") or 0)
-                if cle is None or cle in ("firmware", "packet_id") or not config.get("addr"):
-                    continue
-                mac = normaliser_mac(config["addr"])
-                lectures.setdefault(mac, {})[cle] = float(valeur)
-                heures[mac] = max(heures.get(mac, 0), statut.get("last_updated_ts") or 0)
-            position += len(composants)
-            if position >= d.get("total", 0):
-                break
-        return [
-            Releve(mac, lecture, f"{heures[mac]}{sorted(lecture.items())}", self.nom, heures[mac] or None)
-            for mac, lecture in lectures.items()
-            if mac == voulue or est_ws90(None, lecture)
-        ]
+    async def _rpc(self, methode: str, parametres: dict[str, Any] | None = None) -> Any:
+        """Par HTTP, les paramètres qui ne sont pas du texte s'écrivent en JSON."""
+        textes = {k: v if isinstance(v, str) else json.dumps(v) for k, v in (parametres or {}).items()}
+        return await self._json(self._base, f"/rpc/{methode}", textes or None)

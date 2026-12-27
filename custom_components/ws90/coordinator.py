@@ -1,4 +1,4 @@
-"""Coordinateur : réunit le Bluetooth de Home Assistant et la source réseau éventuelle."""
+"""Coordinateur : réunit MQTT et la source réseau éventuelle."""
 
 from __future__ import annotations
 
@@ -9,18 +9,18 @@ from typing import Any
 from astral import Observer
 from astral.sun import elevation
 
-from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_ALTITUDE, DOMAIN, UUID_BTHOME
-from .decode import decoder
+from .const import CONF_ALTITUDE, DOMAIN
+from .source_mqtt import SourceMqtt
 from .sources import ErreurAuth, ErreurConnexion, Releve, SourceReseau, StationAbsente
 from .station import Station
 
@@ -50,7 +50,7 @@ class WS90Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             config_entry=entry,
             name=f"WS90 {entry.data[CONF_ADDRESS]}",
             # La station alterne deux paquets, un toutes les 8,8 s : il faut lire plus souvent pour n'en rater aucun.
-            update_interval=timedelta(seconds=5 if hote else 30),
+            update_interval=timedelta(seconds=5),
         )
         self.mac: str = entry.data[CONF_ADDRESS]
         lieu = Observer(hass.config.latitude, hass.config.longitude)
@@ -61,7 +61,8 @@ class WS90Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.reseau = (
             SourceReseau(async_get_clientsession(hass), hote, entry.options.get(CONF_PASSWORD)) if hote else None
         )
-        self.probleme_reseau: str | None = None
+        self.mqtt = SourceMqtt(hass, self._serveur_recu)
+        self.problemes: dict[str, str | None] = {}
         self._sauvegarde_prevue = 0.0
         self._premier_releve = True
         self._store = stockage(hass, entry)
@@ -72,33 +73,23 @@ class WS90Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.station.importer(donnees)
             except KeyError, TypeError, ValueError:
                 _LOGGER.warning("Historique WS90 illisible, les cumuls repartent de zéro")
+        try:
+            await self.mqtt.demarrer()
+        except ErreurConnexion as err:
+            if not self.reseau:
+                raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="mqtt_absent") from err
+        self.config_entry.async_on_unload(self.mqtt.arreter)
         await self.async_config_entry_first_refresh()
-        self.config_entry.async_on_unload(
-            bluetooth.async_register_callback(
-                self.hass,
-                self._bluetooth_recu,
-                bluetooth.BluetoothCallbackMatcher(address=self.mac, connectable=False),
-                bluetooth.BluetoothScanningMode.PASSIVE,
-            )
-        )
 
     async def async_arreter(self) -> None:
         await self._store.async_save(self.station.exporter())
 
     @callback
-    def _bluetooth_recu(
-        self, infos: bluetooth.BluetoothServiceInfoBleak, changement: bluetooth.BluetoothChange
-    ) -> None:
-        brut = infos.service_data.get(UUID_BTHOME)
-        if brut is None or (lecture := decoder(brut)) is None:
-            return
-        scanner = bluetooth.async_scanner_by_source(self.hass, infos.source)
-        self._ingerer(
-            Releve(self.mac, lecture, brut.hex(), f"Bluetooth ({scanner.name if scanner else infos.source})"),
-            dt_util.now(),
-            infos.rssi,
-        )
-        self.async_set_updated_data(self.station.calculer(dt_util.now()))
+    def _serveur_recu(self) -> None:
+        """Le serveur Météo WS90 vient de publier : inutile d'attendre la prochaine lecture."""
+        if releve := self.mqtt.serveurs.get(self.mac):
+            self._ingerer(releve, self._heure(releve), releve.rssi)
+            self.async_set_updated_data(self.station.calculer(dt_util.now()))
 
     @callback
     def _ingerer(self, releve: Releve, quand: datetime, rssi: int | None) -> None:
@@ -115,23 +106,28 @@ class WS90Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._store.async_delay_save(self.station.exporter, 120)
 
     async def _async_update_data(self) -> dict[str, Any]:
-        """Interroge la source réseau et recalcule les valeurs qui dépendent de l'heure.
+        """Interroge les sources et recalcule les valeurs qui dépendent de l'heure.
 
-        Une panne réseau ne rend pas les entités indisponibles d'un coup : le Bluetooth
-        peut continuer, et la station passe hors ligne d'elle-même faute de données.
+        Une panne ne rend pas les entités indisponibles d'un coup : une autre source peut
+        continuer, et la station passe hors ligne d'elle-même faute de données.
         """
+        if self.mqtt.actif:
+            await self._lire("MQTT", self.mqtt)
         if self.reseau:
-            try:
-                for releve in await self.reseau.lire(self.mac):
-                    self._ingerer(releve, self._heure(releve), releve.rssi)
-                self._signaler(None)
-            except ErreurAuth:
-                self._signaler("mot de passe refusé")
-            except ErreurConnexion as err:
-                self._signaler(f"ne répond pas ({err})")
-            except StationAbsente:
-                self._signaler("ne relaie pas la WS90")
+            await self._lire(self.reseau.hote, self.reseau)
         return self.station.calculer(dt_util.now())
+
+    async def _lire(self, nom: str, source: SourceMqtt | SourceReseau) -> None:
+        try:
+            for releve in await source.lire(self.mac):
+                self._ingerer(releve, self._heure(releve), releve.rssi)
+            self._signaler(nom, None)
+        except ErreurAuth:
+            self._signaler(nom, "mot de passe refusé")
+        except ErreurConnexion as err:
+            self._signaler(nom, f"ne répond pas ({err})")
+        except StationAbsente:
+            self._signaler(nom, "aucun appareil ne relaie la WS90")
 
     def _heure(self, releve: Releve) -> datetime:
         """Date un relevé. L'horloge des appareils n'est utilisée qu'au premier, pour ne pas
@@ -144,11 +140,11 @@ class WS90Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             return dt_util.as_local(dt_util.utc_from_timestamp(releve.horodatage))
         return maintenant
 
-    def _signaler(self, probleme: str | None) -> None:
-        if probleme != self.probleme_reseau:
-            assert self.reseau
+    def _signaler(self, nom: str, probleme: str | None) -> None:
+        if probleme != self.problemes.get(nom):
             if probleme:
-                _LOGGER.warning("%s : %s", self.reseau.hote, probleme)
+                # Avec deux sources, une seule suffit : l'autre n'a pas à alarmer.
+                _LOGGER.log(logging.INFO if self.reseau else logging.WARNING, "%s : %s", nom, probleme)
             else:
-                _LOGGER.info("%s : lecture de la WS90 rétablie", self.reseau.hote)
-        self.probleme_reseau = probleme
+                _LOGGER.info("%s : lecture de la WS90 rétablie", nom)
+        self.problemes[nom] = probleme

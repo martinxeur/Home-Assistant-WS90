@@ -6,12 +6,8 @@
 </p>
 
 <p align="center">
-  Relie la station météo <b>Shelly Ecowitt WS90</b> à Home Assistant, sans cloud :<br>
+  Relie la station météo <b>Shelly Ecowitt WS90</b> à Home Assistant par MQTT, sans cloud :<br>
   une centaine d'entités, une carte animée et un tableau de bord prêt à l'emploi.
-</p>
-
-<p align="center">
-  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=martinxeur&repository=Home-Assistant-WS90&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Ouvrir ce dépôt dans HACS"></a>
 </p>
 
 ![Tableau de bord par temps ensoleillé](docs/tableau-de-bord.png)
@@ -26,42 +22,48 @@
 
 Il faut Home Assistant **2026.10** ou plus récent.
 
-Il faut aussi [HACS](https://hacs.xyz/docs/use/). Fais les étapes **dans l'ordre** :
+### 1. Prépare MQTT
 
-1. **Ajoute le dépôt dans HACS**, avec ce bouton :
+Il faut un broker et l'intégration MQTT de Home Assistant. Si tu les as déjà, passe à l'étape 2.
 
-   [![Ouvrir ce dépôt dans HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=martinxeur&repository=Home-Assistant-WS90&category=integration)
+1. **Paramètres → Applications** : installe **Mosquitto broker** et démarre-le.
+2. **Paramètres → Appareils et services** : ajoute **MQTT**, souvent déjà proposé dans « Découvert ».
+3. **Paramètres → Personnes → Utilisateurs** : crée un utilisateur pour tes appareils, par exemple `mqtt`. Son nom et son mot de passe serviront à l'étape 2.
 
-   Ou à la main : **HACS** → menu ⋮ → **Dépôts personnalisés** → colle `https://github.com/martinxeur/Home-Assistant-WS90`, type **Intégration**. L'adresse se colle dans HACS, pas dans la boutique des modules complémentaires.
-2. Sur la page « Shelly Ecowitt WS90 » dans HACS, clique sur **Télécharger**.
-3. **Redémarre Home Assistant.**
-4. **Ajoute la station**, avec ce bouton :
+### 2. Fais publier la station en MQTT
 
-   [![Ajouter l'intégration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=ws90)
+La WS90 n'a ni Wi-Fi ni MQTT : un appareil doit la recevoir et transmettre. Un seul des deux suffit.
 
-   Ou à la main : **Paramètres → Appareils et services → Ajouter une intégration → Shelly Ecowitt WS90**. La station est souvent déjà proposée dans « Découvert ».
+- **Un appareil Shelly** (Plus, Pro, Gen3, Gen4 ou BLU Gateway) auquel la WS90 est ajoutée dans l'application Shelly. Ouvre sa page web (son adresse IP dans un navigateur), va dans les réglages **MQTT**, active-le, mets l'adresse de Home Assistant suivie de `:1883`, l'utilisateur et le mot de passe, puis enregistre et redémarre l'appareil. L'option « RPC » de cette page doit rester activée.
+- **Le serveur « Météo WS90 »**, version 1.2 ou plus récente : sur sa page, **Connexion et réglages → MQTT**.
 
-> Le message « Cette intégration ne prend pas en charge la configuration via l'interface utilisateur » veut dire que les étapes 1 à 3 ne sont pas terminées.
+### 3. Installe l'intégration
+
+1. **Paramètres → Marketplace → Ajouter grâce à un lien**, puis colle :
+
+   ```
+   https://github.com/martinxeur/Home-Assistant-WS90
+   ```
+
+   Type : **Intégration**. Home Assistant demande de connecter un compte GitHub la première fois : c'est obligatoire pour ajouter un dépôt par son lien.
+2. **Installer**, puis **redémarre Home Assistant**.
+3. **Paramètres → Appareils et services** : la station apparaît toute seule dans « Découvert ». Sinon : **Ajouter une intégration → Shelly Ecowitt WS90**.
+
+Sur une version sans Marketplace, le même dépôt s'ajoute dans HACS : ⋮ → **Dépôts personnalisés**, type **Intégration**.
+
+> Le message « Cette intégration ne prend pas en charge la configuration via l'interface utilisateur » veut dire que l'intégration n'est pas encore installée, ou que Home Assistant n'a pas été redémarré.
 
 <details>
-<summary>Sans HACS</summary>
+<summary>Installation à la main</summary>
 
 Copie le dossier `custom_components/ws90` de ce dépôt dans le dossier `custom_components` de Home Assistant (à côté de `configuration.yaml`), puis redémarre.
 </details>
 
 ## D'où viennent les mesures
 
-Un seul de ces moyens suffit. On peut combiner le Bluetooth et une adresse réseau : les doublons sont écartés.
+Home Assistant lit la station par **MQTT**, sans jamais utiliser son propre Bluetooth. L'intégration repère les appareils Shelly présents sur le broker, garde ceux qui reçoivent la station et les interroge toutes les 5 secondes. Elle ne change aucun de leurs réglages.
 
-| Moyen | Ce qu'il faut |
-|---|---|
-| **Bluetooth** | Un adaptateur Bluetooth sur Home Assistant, ou un relais Bluetooth ESPHome ou Shelly, à portée de la station. Rien à régler. |
-| **Appareil Shelly** | Un Shelly Plus, Pro, Gen3, Gen4 ou BLU Gateway auquel la WS90 est ajoutée dans l'application Shelly. Donne son adresse IP. |
-| **Serveur « Météo WS90 »** | L'adresse de la machine où il tourne, par exemple `192.168.1.50:8190`. |
-
-L'adresse, le mot de passe éventuel du Shelly et l'altitude se changent dans **Paramètres → Appareils et services → WS90 → Configurer**.
-
-> Home Assistant peut aussi proposer la station sous le nom **BTHome**. Tu peux l'ignorer : cette intégration lit les mêmes données et en tire davantage.
+Dans **Paramètres → Appareils et services → WS90 → Configurer**, on peut corriger l'altitude, et donner l'adresse IP d'un appareil Shelly ou du serveur « Météo WS90 » pour le lire directement si MQTT n'est pas disponible.
 
 ## Le tableau de bord
 
@@ -217,7 +219,7 @@ type: custom:ws90-card
 - Batterie
 - Batterie faible
 - Tension du supercondensateur
-- Signal Bluetooth
+- Signal radio
 - Dernières données reçues
 - Source des données
 - Paquets reçus
@@ -237,6 +239,6 @@ Plus une entité **Météo**, utilisable avec les cartes météo de Home Assista
 
 ## Un problème ?
 
-- **La station n'est pas trouvée** : vérifie qu'elle apparaît dans l'application Shelly, puis donne l'adresse du Shelly qui la reçoit.
+- **La station n'est pas trouvée** : vérifie qu'elle apparaît dans l'application Shelly, puis que cet appareil Shelly indique bien « connecté » dans ses réglages MQTT.
 - **La carte n'apparaît pas** : recharge la page avec Ctrl + F5. Sur téléphone, ferme et rouvre l'application.
 - **Autre chose** : ouvre un [ticket](https://github.com/martinxeur/Home-Assistant-WS90/issues) avec le fichier de diagnostic (WS90 → ⋮ → Télécharger les diagnostics). L'adresse de la station, l'adresse réseau et le mot de passe y sont masqués.

@@ -302,6 +302,6 @@ class WS90Capteur(WS90Entity, SensorEntity):
             return {"heure": dt_util.as_local(dt_util.utc_from_timestamp(int(heure))).isoformat()} if heure else None
         if self.cle == "pressure_sea":
             return {CONF_ALTITUDE: self.coordinator.station.altitude}
-        if self.cle == "source" and (reseau := self.coordinator.reseau):
-            return {"hote": reseau.hote, "probleme": self.coordinator.probleme_reseau}
+        if self.cle == "source":
+            return {nom: probleme or "ok" for nom, probleme in self.coordinator.problemes.items()}
         return None

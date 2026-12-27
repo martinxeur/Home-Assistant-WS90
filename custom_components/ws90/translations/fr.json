@@ -20,6 +20,22 @@
           "host": "Exemple : 192.168.1.42"
         }
       },
+      "rien": {
+        "title": "Station introuvable en MQTT",
+        "description": "MQTT fonctionne, mais aucun appareil n'y donne les mesures d'une WS90. Vérifie que la station est ajoutée à un appareil Shelly dans l'application Shelly, et que MQTT est activé dans les réglages de cet appareil, vers le même broker que Home Assistant.",
+        "menu_options": {
+          "user": "Chercher à nouveau",
+          "host": "Donner une adresse IP à la place"
+        }
+      },
+      "mqtt_absent": {
+        "title": "MQTT n'est pas prêt",
+        "description": "Ajoute d'abord l'intégration MQTT de Home Assistant, avec un broker (par exemple Mosquitto), puis reviens ici.",
+        "menu_options": {
+          "user": "Chercher à nouveau",
+          "host": "Donner une adresse IP à la place"
+        }
+      },
       "confirm": {
         "title": "Station WS90 trouvée",
         "description": "Ajouter la station {mac}, reçue par {source} ?"
@@ -42,7 +58,7 @@
     "step": {
       "init": {
         "title": "Réglages de la station",
-        "description": "L'adresse IP est facultative : elle ajoute une source réseau à la réception Bluetooth.",
+        "description": "L'adresse IP est facultative : la station est normalement reçue par MQTT.",
         "data": {
           "host": "Adresse IP d'un appareil Shelly ou du serveur « Météo WS90 »",
           "password": "Mot de passe (si l'appareil est protégé)",
@@ -279,7 +295,7 @@
         "name": "Tension du supercondensateur"
       },
       "rssi": {
-        "name": "Signal Bluetooth"
+        "name": "Signal radio"
       },
       "last_seen": {
         "name": "Dernières données reçues"
@@ -526,6 +542,11 @@
       "weather": {
         "name": "Météo"
       }
+    }
+  },
+  "exceptions": {
+    "mqtt_absent": {
+      "message": "MQTT n'est pas prêt : vérifie l'intégration MQTT de Home Assistant."
     }
   }
 }

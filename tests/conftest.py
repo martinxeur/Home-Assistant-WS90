@@ -12,8 +12,3 @@ PAQUET_2 = bytes.fromhex("400002015a04cd8b010806ff0cd40c2e4145f1ff5f3408")
 @pytest.fixture(autouse=True)
 def integrations_perso(enable_custom_integrations):
     """Autorise le dossier custom_components."""
-
-
-@pytest.fixture(autouse=True)
-def bluetooth_factice(enable_bluetooth):
-    """Bluetooth simulé."""

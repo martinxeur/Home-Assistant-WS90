@@ -7,7 +7,6 @@ import homeassistant
 
 COMPOSANTS = Path(homeassistant.__file__).parent / "components"
 A_VOIR = json.loads((Path(__file__).parent.parent / "custom_components/ws90/manifest.json").read_text())["dependencies"]
-A_VOIR.append("bthome")  # Home Assistant la charge aussi en recevant un paquet de la station
 
 vus: set[str] = set()
 paquets: set[str] = set()

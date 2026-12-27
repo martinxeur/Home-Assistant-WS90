@@ -40,12 +40,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WS90ConfigEntry) -> bool
     await coordinator.async_demarrer()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATEFORMES)
-    entry.async_on_unload(entry.add_update_listener(_recharger))
     return True
-
-
-async def _recharger(hass: HomeAssistant, entry: WS90ConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: WS90ConfigEntry) -> bool:

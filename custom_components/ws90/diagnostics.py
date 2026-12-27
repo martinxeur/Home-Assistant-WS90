@@ -15,7 +15,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: WS90Con
     c = entry.runtime_data
     return {
         "configuration": async_redact_data({**entry.data, **entry.options}, {CONF_ADDRESS, CONF_HOST, CONF_PASSWORD}),
-        "source_reseau": {"type": c.reseau.type, "probleme": c.probleme_reseau} if c.reseau else None,
+        "mqtt": {"appareils": len(c.mqtt.appareils), "relais": len(c.mqtt.utiles), "probleme": c.problemes.get("MQTT")},
+        "source_reseau": {"type": c.reseau.type, "probleme": c.problemes.get(c.reseau.hote)} if c.reseau else None,
         "valeurs": c.data,
         "memoire": c.station.exporter(),
     }
