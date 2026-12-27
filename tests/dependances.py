@@ -7,6 +7,7 @@ import homeassistant
 
 COMPOSANTS = Path(homeassistant.__file__).parent / "components"
 A_VOIR = json.loads((Path(__file__).parent.parent / "custom_components/ws90/manifest.json").read_text())["dependencies"]
+A_VOIR.append("bluetooth")  # l'outil de test de Home Assistant le simule toujours, même si on ne l'utilise pas
 
 vus: set[str] = set()
 paquets: set[str] = set()
