@@ -37,5 +37,5 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # Réglages de la page GitHub, utiles seulement pour le catalogue HACS par défaut.
-          ignore: brands description topics
+          # Utiles seulement pour le catalogue HACS par défaut.
+          ignore: brands description topics license
